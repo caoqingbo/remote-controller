@@ -60,3 +60,33 @@ run.bat
 ## 许可
 
 MIT License
+
+## X6 / T1 ATVV 语音实验（`x6-atvv-voice` 分支）
+
+该分支新增独立的 `x6voice.py`，不改动原生键盘和飞鼠：
+
+- BLE GATT 连接 ATVV 服务
+- 查询语音能力，处理动态 SessionID
+- 接收并解码 IMA ADPCM（16 kHz、16-bit、单声道）
+- 通过 DirectSound 输出到 `CABLE Input (VB-Audio Virtual Cable)`
+- 支持实体语音键 `START_SEARCH` 点按开/关，以及命令行自动开麦测试
+
+安装依赖并运行：
+
+```bat
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-voice.txt
+.venv\Scripts\python x6voice.py --seconds 60
+```
+
+自动开麦 5 秒测试：
+
+```bat
+.venv\Scripts\python x6voice.py --seconds 5 --open
+```
+
+默认设备地址为当前测试机地址，可用 `--address AA:BB:CC:DD:EE:FF` 修改。
+语音输入工具请选择 `CABLE Output (VB-Audio Virtual Cable)` 作为麦克风。
+
+已验证：X6 能力协商、5 秒录音、动态会话关闭、实时推送至 VB-CABLE。
+实体语音键点按切换仍需在目标输入法中做实机验收。

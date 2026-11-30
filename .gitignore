@@ -21,6 +21,11 @@ __pycache__/
 
 # ===== 运行时 =====
 quit.flag
+.venv/
+tools/*.log
+tools/*.err
+tools/*snapshot*.json
+tools/atvv_test.wav
 tools/supervisor.log
 
 # ===== 系统 =====
