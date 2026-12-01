@@ -26,6 +26,9 @@ tools/*.log
 tools/*.err
 tools/*snapshot*.json
 tools/atvv_test.wav
+tools/cable_loopback.wav
+tools/AppKey5.original.reg
+tools/AppKey5.original.absent
 tools/supervisor.log
 
 # ===== 系统 =====
