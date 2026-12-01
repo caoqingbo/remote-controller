@@ -61,32 +61,6 @@ def get_autostart():
         return False
 
 
-def get_search_block():
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\AppKey\5") as key:
-            return winreg.QueryValueEx(key, "ShellExecute")[0] == ""
-    except (FileNotFoundError, OSError):
-        return False
-
-
-def set_search_block(enabled):
-    """Elevate only for the registry write; the original value is backed up by the script."""
-    import subprocess
-    script = os.path.join(BASE_DIR, "tools", "set_search_block.ps1")
-    command = ('Start-Process powershell.exe -Verb RunAs -Wait -WindowStyle Hidden '
-               '-ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"%s`" -Enabled %d"'
-               % (script, 1 if enabled else 0))
-    result = subprocess.run(["powershell", "-NoProfile", "-Command", command],
-                            capture_output=True, timeout=120,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    if result.returncode != 0:
-        raise RuntimeError("管理员授权被取消，或注册表修改失败")
-    if get_search_block() != enabled:
-        raise RuntimeError("注册表状态验证失败")
-
-
 def bluetooth_friendly_names():
     """Return Bluetooth MAC -> friendly name, without exposing PnP paths in the UI."""
     import subprocess
@@ -187,13 +161,6 @@ class App(tk.Tk):
         ttk.Checkbutton(top, text="开机自启", variable=self.auto_var,
                         command=lambda: set_autostart(self.auto_var.get())).pack(side="right", padx=8)
 
-        options = ttk.Frame(self, padding=(8, 0, 8, 4))
-        options.pack(fill="x")
-        self.search_block_var = tk.BooleanVar(value=get_search_block())
-        ttk.Checkbutton(options, text="屏蔽语音键默认搜索（首次开启自动备份，关闭时恢复）",
-                        variable=self.search_block_var,
-                        command=self._toggle_search_block).pack(side="left")
-
         mid = ttk.Frame(self, padding=8)
         mid.pack(fill="both", expand=True)
 
@@ -260,15 +227,6 @@ class App(tk.Tk):
     def _update_hint(self):
         t = self.act_type.get().split(" — ")[0]
         self.act_hint.set("可选值 → " + ACTION_HINTS.get(t, ""))
-
-    def _toggle_search_block(self):
-        wanted = self.search_block_var.get()
-        try:
-            set_search_block(wanted)
-            self._log("已屏蔽语音键默认搜索" if wanted else "已恢复语音键原始搜索配置")
-        except Exception as e:
-            self.search_block_var.set(get_search_block())
-            messagebox.showwarning("未修改", str(e))
 
     def _toggle_engine(self):
         if self.engine.is_running():
