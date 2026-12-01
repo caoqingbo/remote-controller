@@ -61,6 +61,41 @@ def get_autostart():
         return False
 
 
+def bluetooth_friendly_names():
+    """Return Bluetooth MAC -> friendly name, without exposing PnP paths in the UI."""
+    import subprocess
+    script = os.path.join(BASE_DIR, "tools", "get_bluetooth_names.ps1")
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script],
+            capture_output=True, timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        data = json.loads(result.stdout.decode("utf-8-sig")) if result.stdout else []
+        if isinstance(data, dict):
+            data = [data]
+        names = {}
+        for item in data:
+            instance = item.get("InstanceId", "")
+            if instance.upper().startswith("BTHLE\\DEV_"):
+                mac = instance.split("\\")[1][4:].upper()
+                names[mac] = item["FriendlyName"]
+        return names
+    except Exception:
+        return {}
+
+
+def device_label(device_path, device_type, friendly_names):
+    import re
+    type_name = {0: "鼠标", 1: "键盘", 2: "HID"}.get(device_type, "输入设备")
+    match = re.search(r"_([0-9a-fA-F]{12})(?:&|$)", device_path)
+    if match:
+        friendly = friendly_names.get(match.group(1).upper())
+        if friendly:
+            return "%s（%s）" % (friendly, type_name)
+    # Non-Bluetooth devices remain recognizable without dumping the full device path.
+    return "其他 HID 设备（%s）" % type_name
+
+
 def sig_text(kind, sig):
     if kind == "kbd":
         return "键盘: " + vk_display(sig)
@@ -244,15 +279,16 @@ class App(tk.Tk):
         if not devs:
             messagebox.showinfo("提示", "系统没有可用的输入设备")
             return
+        friendly_names = bluetooth_friendly_names()
         win = tk.Toplevel(self)
         win.title("选择遥控器设备")
-        win.geometry("640x360")
-        ttk.Label(win, text="双击选择你的遥控器对应的设备（可选其一，同类接口会一起匹配）：",
+        win.geometry("520x360")
+        ttk.Label(win, text="选择遥控器名称；键盘、鼠标和 HID 条目会一起匹配：",
                   padding=(8, 6)).pack(anchor="w")
-        lb = tk.Listbox(win, font=("Consolas", 9))
+        lb = tk.Listbox(win, font=("Microsoft YaHei UI", 10))
         lb.pack(fill="both", expand=True, padx=8, pady=(0, 6))
         for h, t, name in devs:
-            lb.insert("end", "[%s] %s" % (self.TYPE_NAME.get(t, str(t)), name))
+            lb.insert("end", device_label(name, t, friendly_names))
 
         def choose(index):
             if index < 0:
